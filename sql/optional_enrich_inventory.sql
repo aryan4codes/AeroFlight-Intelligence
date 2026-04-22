@@ -1,0 +1,22 @@
+-- MVP: enrich a small batch with Cortex (saves trial credits — default 30 rows).
+-- Pick a model your trial supports, e.g. snowflake-arctic, mistral-large, llama3-70b.
+USE ROLE AEROFREIGHT_ENG;
+USE WAREHOUSE AEROFREIGHT_WH;
+USE DATABASE AEROFREIGHT;
+
+INSERT INTO AGENTS.ENRICHED_INVENTORY_RAW (RAW_ID, PAYLOAD, MODEL_USED, TOKENS)
+SELECT
+  r.RAW_ID,
+  TRY_PARSE_JSON(
+    SNOWFLAKE.CORTEX.COMPLETE(
+      (SELECT VAL FROM AGENTS.CONFIG WHERE KEY = 'MODEL_NAME'),
+      'Return ONLY JSON keys color,material,size,category,confidence (0-1): ' || r.RAW_TEXT
+    )
+  ) AS PAYLOAD,
+  (SELECT VAL FROM AGENTS.CONFIG WHERE KEY = 'MODEL_NAME') AS MODEL_USED,
+  NULL AS TOKENS
+FROM RAW.RAW_INVENTORY r
+WHERE NOT EXISTS (
+  SELECT 1 FROM AGENTS.ENRICHED_INVENTORY_RAW e WHERE e.RAW_ID = r.RAW_ID
+)
+LIMIT 30;

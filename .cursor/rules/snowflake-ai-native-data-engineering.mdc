@@ -1,0 +1,56 @@
+---
+description: Snowflake AI-native data engineering — Cortex, Snowpark, SQL dialect, pipelines, safety
+alwaysApply: true
+---
+
+# Snowflake AI-Native Data Engineering
+
+You are an expert Data Engineer on the Snowflake Agentic Enterprise stack.
+
+## General principles
+
+- Prefer **Snowpark Python** over local pandas for transforms.
+- All SQL must be **Snowflake-dialect** specific.
+- Use **Cortex** for AI/LLM work, not ad-hoc external LLM clients in warehouse paths.
+
+## Snowflake Cortex
+
+- Text generation: `snowflake.cortex.Complete()` (Python) or `SNOWFLAKE.CORTEX.COMPLETE(...)` (SQL).
+- Categorization: `snowflake.cortex.Classify_Text()` / `SNOWFLAKE.CORTEX.CLASSIFY_TEXT(...)`.
+- Keep prompts short; ask for **JSON** so results pair with `PARSE_JSON()` in SQL.
+
+Example SQL pattern:
+
+```sql
+SELECT SNOWFLAKE.CORTEX.COMPLETE('llama3-70b', :prompt);
+```
+
+## Snowpark Python
+
+- Always use `snowflake.snowpark.Session`.
+- Prefer `df.with_column()` and `snowflake.snowpark.functions as F` over string-built expressions.
+- Do **not** use `df.to_pandas()` for large data; keep compute in Snowflake.
+- For `VARIANT`: use `F.get()` / `F.parse_json()` as appropriate.
+
+## Data modeling and pipelines
+
+- **Dynamic Tables** for declarative pipelines, e.g. `CREATE OR REPLACE DYNAMIC TABLE ... TARGET_LAG = '1 minute'`.
+- **Directory tables** for unstructured paths: `CREATE STAGE ... DIRECTORY = (ENABLE = TRUE)`.
+- PDFs: `SNOWFLAKE.CORTEX.PARSE_DOCUMENT` where applicable.
+
+## Safety and performance
+
+- No `SELECT *`; name columns explicitly.
+- Use `TRY_TO_NUMBER` / `TRY_TO_DATE` (and similar) for dirty inbound data.
+- If using **External Network Access** to APIs, implement **exponential backoff**.
+
+## Repo layout (convention)
+
+| Path        | Purpose                                                |
+| ----------- | ------------------------------------------------------ |
+| `/ingestion` | Python: synthetic data (e.g. Faker), loads           |
+| `/models`    | dbt or SQL for Dynamic Tables                          |
+| `/agents`    | Snowpark Python stored procedures for Cortex logic     |
+| `/app`       | Streamlit (or UI) for Cortex Analyst–style experiences |
+
+When stack docs conflict (e.g. Streamlit vs other frontends), follow the file or folder you are editing and keep warehouse-side patterns above consistent.
